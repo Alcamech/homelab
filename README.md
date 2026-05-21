@@ -10,34 +10,33 @@ Sanitized manifests for my personal OpenShift homelab. This is a **showcase** of
 
 ## Architecture
 
-```
-                     ┌─────────────────────────────┐
-                     │   OpenShift cluster (bare    │
-                     │   metal / homelab)           │
-                     │                              │
-   ArgoCD ◀── git ──┤   ┌──────────────────────┐   │
-   (OpenShift       │   │ namespace: homelab    │   │
-    GitOps)         │   │  ┌────────────────┐   │   │
-                     │   │  │ Deployment:    │   │   │
-                     │   │  │   syncthing    │───┼───┼─── Route (TLS edge)
-                     │   │  └────────────────┘   │   │      → public web UI
-                     │   │         │              │   │
-                     │   │         │ PVC (RWX)    │   │
-                     │   └─────────┼──────────────┘   │
-                     │             │                   │
-                     └─────────────┼───────────────────┘
-                                   │ NFS
-                                   ▼
-                            ┌────────────┐
-                            │   NAS      │
-                            │ (ZFS pool) │
-                            └────────────┘
+```mermaid
+flowchart LR
+    git["GitHub<br/>(private gitops repo)"]
+    nas[("TrueNAS<br/>ZFS pool")]
+
+    subgraph cluster["OpenShift Cluster"]
+        direction TB
+        argocd["ArgoCD<br/>(openshift-gitops ns)"]
+        subgraph homelab["namespace: homelab"]
+            direction TB
+            route["Route<br/>(edge TLS)"]
+            svc["Service<br/>(NodePort)"]
+            deploy["Deployment<br/>syncthing"]
+            pvc["PVC<br/>(RWX, 1.7 TiB)"]
+            route --> svc --> deploy --> pvc
+        end
+        argocd -. syncs .-> homelab
+    end
+
+    git -- "git pull" --> argocd
+    pvc -- NFS --> nas
 ```
 
 ## Stack
 
-- **Cluster:** OpenShift on bare metal (single-node + worker nodes)
-- **GitOps:** OpenShift GitOps (ArgoCD) — auto-sync + self-heal + prune
+- **Cluster:** OpenShift on bare metal
+- **GitOps:** OpenShift GitOps (ArgoCD) — auto-sync, self-heal, prune
 - **Storage:** TrueNAS over NFS, exported as RWX PersistentVolumes
 - **Ingress:** OpenShift Routes with edge TLS termination
 
@@ -45,9 +44,9 @@ Sanitized manifests for my personal OpenShift homelab. This is a **showcase** of
 
 ```
 syncthing/
-  deployment.yaml   # Syncthing container, env vars, volume mount
-  service.yaml      # NodePort service exposing Web UI / sync / discovery ports
-  route.yaml        # OpenShift Route → Web UI (edge-terminated TLS)
+  deployment.yaml   # Container, env vars, volume mount
+  service.yaml      # NodePort service: Web UI / sync / discovery
+  route.yaml        # OpenShift Route → Web UI (edge TLS)
   storage.yaml      # NFS-backed PV + PVC (1.7 TiB, RWX, Retain)
 ```
 
@@ -56,11 +55,3 @@ syncthing/
 - This repo is **not** the live source of truth — ArgoCD pulls from a separate private repo. Keeping the public copy sanitized lets me share the architecture without leaking internal hostnames or attack surface.
 - `image: syncthing/syncthing:latest` would be pinned to a digest in production. Acceptable trade-off for a personal homelab; auto-updates are convenient and the blast radius is small.
 - NodePorts are used instead of a LoadBalancer because the cluster sits behind a single edge router that does port-forwarding for the sync ports.
-
-## Adapting
-
-Search for these placeholders and replace with your values:
-
-- `syncthing.apps.example.com` — your cluster's apps wildcard domain
-- `nas.lan` — your NFS server hostname or IP
-- `/mnt/storage/syncthing` — your NFS export path
