@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: syncthing
+  namespace: homelab
+spec:
+  # Replace with your cluster's apps domain, e.g. syncthing.apps.<your-cluster>.example.com
+  host: syncthing.apps.example.com
+  to:
+    kind: Service
+    name: syncthing
+  port:
+    targetPort: web-ui
+  tls:
+    termination: edge

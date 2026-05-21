@@ -1,0 +1,9 @@
+.vscode/
+.idea/
+*.swp
+.DS_Store
+*.local.yaml
+*.local.yml
+secrets/
+.env
+.env.*
