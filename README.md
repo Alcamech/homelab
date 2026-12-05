@@ -7,6 +7,7 @@ Sanitized manifests for my personal OpenShift homelab. This is a **showcase** of
 | App | Purpose | Storage |
 |---|---|---|
 | Syncthing | Cross-device file sync, replacing cloud sync for personal data | NFS-backed RWX PV (1.7 TiB) on the NAS |
+| Excalidraw | Self-hosted virtual whiteboard for diagrams and sketches | Stateless (drawings saved locally in browser) |
 
 ## Architecture
 
@@ -25,6 +26,11 @@ flowchart LR
             deploy["Deployment<br/>syncthing"]
             pvc["PVC<br/>(RWX, 1.7 TiB)"]
             route --> svc --> deploy --> pvc
+
+            ex_route["Route<br/>(edge TLS)"]
+            ex_svc["Service<br/>(ClusterIP)"]
+            ex_deploy["Deployment<br/>excalidraw"]
+            ex_route --> ex_svc --> ex_deploy
         end
         argocd -. syncs .-> homelab
     end
@@ -48,6 +54,11 @@ syncthing/
   service.yaml      # NodePort service: Web UI / sync / discovery
   route.yaml        # OpenShift Route → Web UI (edge TLS)
   storage.yaml      # NFS-backed PV + PVC (1.7 TiB, RWX, Retain)
+excalidraw/
+  configmap.yaml    # Non-root nginx config (port 8080, /tmp paths)
+  deployment.yaml   # Stateless rootless Deployment (restricted-v2 SCC)
+  service.yaml      # ClusterIP service on port 8080
+  route.yaml        # OpenShift Route → HTTP (edge TLS, HTTPS redirect)
 ```
 
 ## Notes
